@@ -3,9 +3,7 @@ import bioMarkdown from '../bio.md?raw';
 import rawContent from '../content.toml';
 import { attachMotion, PhotoRotator } from './motion';
 import { hydrateSite, renderSite } from './render';
-import '@fontsource/gochi-hand/latin.css';
-import '@fontsource-variable/plus-jakarta-sans/index.css';
-import '@fontsource-variable/jetbrains-mono/index.css';
+import './fonts.css';
 import './styles.css';
 import { INITIAL_PLACEMENT } from './template.js';
 import type { SiteContent } from './types';
@@ -26,7 +24,7 @@ if (app) {
 
   if (app.querySelector('.photobooth-stage')) {
     hydrateSite(app, content);
-  } else {
+  } else if (import.meta.env.DEV) {
     renderSite(app, content, initialPhoto, INITIAL_PLACEMENT);
   }
 

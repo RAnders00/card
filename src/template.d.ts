@@ -8,6 +8,8 @@ export interface PolaroidPlacement {
   dropX: number;
 }
 
+export const PHOTO_SIZES_ATTR: string;
+
 export const INITIAL_PLACEMENT: PolaroidPlacement;
 
 export const PLATFORM_ICONS: Record<string, string>;

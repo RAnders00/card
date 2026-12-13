@@ -48,7 +48,7 @@ export interface PhotosConfig {
 export interface ResolvedPhoto {
   src: string;
   srcset: string;
-  sizes: string;
+  sizes?: string;
   sources: {
     avif?: string;
     webp?: string;

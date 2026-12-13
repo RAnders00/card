@@ -1,4 +1,5 @@
 import { createPolaroidCard, type PolaroidPlacement } from './render';
+import { PHOTO_SIZES_ATTR } from './template.js';
 import type { ResolvedPhoto } from './types';
 
 const MAX_STACK_SIZE = 5;
@@ -171,19 +172,20 @@ export function attachMotion(
         root.appendChild(preloadHost);
       }
 
+      const sizes = upcoming.sizes || PHOTO_SIZES_ATTR;
       const picture = document.createElement('picture');
       if (upcoming.sources?.avif) {
         const avif = document.createElement('source');
         avif.type = 'image/avif';
         avif.srcset = upcoming.sources.avif;
-        if (upcoming.sizes) avif.sizes = upcoming.sizes;
+        avif.sizes = sizes;
         picture.appendChild(avif);
       }
       if (upcoming.sources?.webp) {
         const webp = document.createElement('source');
         webp.type = 'image/webp';
         webp.srcset = upcoming.sources.webp;
-        if (upcoming.sizes) webp.sizes = upcoming.sizes;
+        webp.sizes = sizes;
         picture.appendChild(webp);
       }
 
@@ -199,7 +201,7 @@ export function attachMotion(
       // Attach the full <picture> tree before setting src/srcset so WebKit/Safari
       // selects only the matching responsive source instead of double-fetching.
       preloadHost.replaceChildren(picture);
-      if (upcoming.sizes) img.sizes = upcoming.sizes;
+      img.sizes = sizes;
       if (upcoming.srcset) img.srcset = upcoming.srcset;
       img.src = upcoming.src;
       img.decode?.().catch(() => {});

@@ -1,13 +1,21 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  brotliCompressSync,
+  constants as zlibConstants,
+  gzipSync,
+} from 'node:zlib';
+import { minify as minifyHtml } from 'html-minifier-terser';
 import sharp from 'sharp';
+import subsetFont from 'subset-font';
 import { parse as parseToml } from 'smol-toml';
 import { defineConfig } from 'vite';
 import {
   escapeHtml,
   INITIAL_PLACEMENT,
+  PHOTO_SIZES_ATTR,
   renderBioPlainText,
   renderSiteHtml,
 } from './src/template.js';
@@ -16,8 +24,7 @@ const rootDir = dirname(fileURLToPath(import.meta.url));
 const VIRTUAL_PHOTOS_ID = 'virtual:photos';
 const RESOLVED_VIRTUAL_PHOTOS_ID = `\0${VIRTUAL_PHOTOS_ID}`;
 
-const TARGET_WIDTHS = [320, 640, 960];
-const PHOTO_SIZES_ATTR = '(max-width: 780px) 254px, 286px';
+const TARGET_WIDTHS = [320, 640, 860];
 
 function readToml(relativePath) {
   return parseToml(readFileSync(resolve(rootDir, relativePath), 'utf8'));
@@ -53,7 +60,7 @@ async function encodeVariant(photoPath, width, format) {
     .resize({ width, withoutEnlargement: true });
 
   if (format === 'avif') {
-    return pipeline.avif({ quality: 52, effort: 5 }).toBuffer();
+    return pipeline.avif({ quality: 52, effort: 7 }).toBuffer();
   }
   if (format === 'webp') {
     return pipeline.webp({ quality: 78, effort: 4 }).toBuffer();
@@ -166,7 +173,6 @@ function siteContentPlugin() {
         return {
           src: fallbackSrc,
           srcset: jpgSrcset,
-          sizes: PHOTO_SIZES_ATTR,
           sources: {
             avif: avifSrcset,
             webp: webpSrcset,
@@ -307,9 +313,65 @@ function siteContentPlugin() {
             () => `<div id="app">${ssrHtml}</div>`,
           );
 
-        if (isBuild && ctx?.bundle) {
-          outputHtml = outputHtml.replace(/[ \t]*<!--[\s\S]*?-->[ \t]*\r?\n?/g, '');
+        const headTags = [
+          {
+            tag: 'meta',
+            attrs: { name: 'description', content: description },
+            injectTo: 'head',
+          },
+          {
+            tag: 'meta',
+            attrs: { property: 'og:type', content: 'website' },
+            injectTo: 'head',
+          },
+          {
+            tag: 'meta',
+            attrs: { property: 'og:url', content: `${baseUrl}/` },
+            injectTo: 'head',
+          },
+          {
+            tag: 'meta',
+            attrs: { property: 'og:title', content: title },
+            injectTo: 'head',
+          },
+          {
+            tag: 'meta',
+            attrs: { property: 'og:description', content: description },
+            injectTo: 'head',
+          },
+          {
+            tag: 'meta',
+            attrs: { property: 'og:image', content: imageUrl },
+            injectTo: 'head',
+          },
+          {
+            tag: 'meta',
+            attrs: { name: 'twitter:card', content: 'summary_large_image' },
+            injectTo: 'head',
+          },
+          {
+            tag: 'meta',
+            attrs: { name: 'twitter:title', content: title },
+            injectTo: 'head',
+          },
+          {
+            tag: 'meta',
+            attrs: { name: 'twitter:description', content: description },
+            injectTo: 'head',
+          },
+          {
+            tag: 'meta',
+            attrs: { name: 'twitter:image', content: imageUrl },
+            injectTo: 'head',
+          },
+          {
+            tag: 'link',
+            attrs: { rel: 'canonical', href: `${baseUrl}/` },
+            injectTo: 'head',
+          },
+        ];
 
+        if (isBuild && ctx?.bundle) {
           const toBundleKey = (assetUrl) =>
             assetUrl.startsWith(basePath)
               ? assetUrl.slice(basePath.length)
@@ -331,67 +393,87 @@ function siteContentPlugin() {
               return `<style>${css}</style>`;
             },
           );
+
+          const gochiKey = Object.keys(ctx.bundle).find(
+            (k) => k.startsWith('assets/gochi-hand-') && k.endsWith('.woff2'),
+          );
+          const gochiEntry = gochiKey ? ctx.bundle[gochiKey] : null;
+          if (
+            gochiKey &&
+            gochiEntry &&
+            gochiEntry.type === 'asset' &&
+            content.profile?.name
+          ) {
+            const subsetBuf = await subsetFont(
+              Buffer.from(gochiEntry.source),
+              content.profile.name,
+              { targetFormat: 'woff2' },
+            );
+            const subsetKey = `assets/gochi-hand-subset-${contentHash(subsetBuf)}.woff2`;
+            delete ctx.bundle[gochiKey];
+            ctx.bundle[subsetKey] = {
+              type: 'asset',
+              fileName: subsetKey,
+              name: 'gochi-hand-subset.woff2',
+              names: ['gochi-hand-subset.woff2'],
+              originalFileName: null,
+              originalFileNames: [],
+              source: subsetBuf,
+              needsCodeReference: false,
+            };
+            outputHtml = outputHtml.replaceAll(
+              `${basePath}${gochiKey}`,
+              `${basePath}${subsetKey}`,
+            );
+          }
+
+          const fontPreloadTags = Object.keys(ctx.bundle)
+            .filter((k) => k.endsWith('.woff2'))
+            .sort()
+            .map(
+              (k) =>
+                `<link rel="preload" as="font" type="font/woff2" href="${escapeHtml(`${basePath}${k}`)}" crossorigin>`,
+            )
+            .join('');
+
+          const renderedHeadTags = headTags
+            .map(({ tag, attrs }) => {
+              const attrText = Object.entries(attrs)
+                .map(([k, v]) => `${k}="${escapeHtml(v)}"`)
+                .join(' ');
+              return `<${tag} ${attrText}>`;
+            })
+            .join('');
+
+          outputHtml = outputHtml.replace(
+            /<\/head>/,
+            () => `${fontPreloadTags}${renderedHeadTags}</head>`,
+          );
+
+          outputHtml = await minifyHtml(outputHtml, {
+            collapseWhitespace: true,
+            removeComments: true,
+            removeRedundantAttributes: true,
+            removeStyleLinkTypeAttributes: true,
+            useShortDoctype: true,
+            minifyJS: true,
+            minifyCSS: false,
+          });
+
+          const inlineScriptMatch = /<script>([\s\S]*?)<\/script>/.exec(outputHtml);
+          if (inlineScriptMatch) {
+            const cspHash = createHash('sha256')
+              .update(inlineScriptMatch[1], 'utf8')
+              .digest('base64');
+            console.log(`[csp] inline theme script hash: 'sha256-${cspHash}'`);
+          }
+
+          return outputHtml;
         }
 
         return {
           html: outputHtml,
-          tags: [
-            {
-              tag: 'meta',
-              attrs: { name: 'description', content: description },
-              injectTo: 'head',
-            },
-            {
-              tag: 'meta',
-              attrs: { property: 'og:type', content: 'website' },
-              injectTo: 'head',
-            },
-            {
-              tag: 'meta',
-              attrs: { property: 'og:url', content: `${baseUrl}/` },
-              injectTo: 'head',
-            },
-            {
-              tag: 'meta',
-              attrs: { property: 'og:title', content: title },
-              injectTo: 'head',
-            },
-            {
-              tag: 'meta',
-              attrs: { property: 'og:description', content: description },
-              injectTo: 'head',
-            },
-            {
-              tag: 'meta',
-              attrs: { property: 'og:image', content: imageUrl },
-              injectTo: 'head',
-            },
-            {
-              tag: 'meta',
-              attrs: { name: 'twitter:card', content: 'summary_large_image' },
-              injectTo: 'head',
-            },
-            {
-              tag: 'meta',
-              attrs: { name: 'twitter:title', content: title },
-              injectTo: 'head',
-            },
-            {
-              tag: 'meta',
-              attrs: { name: 'twitter:description', content: description },
-              injectTo: 'head',
-            },
-            {
-              tag: 'meta',
-              attrs: { name: 'twitter:image', content: imageUrl },
-              injectTo: 'head',
-            },
-            {
-              tag: 'link',
-              attrs: { rel: 'canonical', href: `${baseUrl}/` },
-              injectTo: 'head',
-            },
-          ],
+          tags: headTags,
         };
       },
     },
@@ -417,6 +499,38 @@ function siteContentPlugin() {
           source: optimizedOg,
         });
       }
+    },
+    closeBundle() {
+      if (!isBuild) return;
+      const distDir = resolve(rootDir, 'dist');
+      if (!existsSync(distDir)) return;
+
+      const compressDir = (dir) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const fullPath = resolve(dir, entry.name);
+          if (entry.isDirectory()) {
+            compressDir(fullPath);
+            continue;
+          }
+          if (!/\.(html|js|css|svg)$/i.test(entry.name)) continue;
+
+          const buf = readFileSync(fullPath);
+          writeFileSync(`${fullPath}.gz`, gzipSync(buf, { level: 9 }));
+          writeFileSync(
+            `${fullPath}.br`,
+            brotliCompressSync(buf, {
+              params: {
+                [zlibConstants.BROTLI_PARAM_MODE]: zlibConstants.BROTLI_MODE_TEXT,
+                [zlibConstants.BROTLI_PARAM_QUALITY]:
+                  zlibConstants.BROTLI_MAX_QUALITY,
+                [zlibConstants.BROTLI_PARAM_SIZE_HINT]: buf.length,
+              },
+            }),
+          );
+        }
+      };
+
+      compressDir(distDir);
     },
   };
 }

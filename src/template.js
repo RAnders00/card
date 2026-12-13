@@ -1,3 +1,5 @@
+export const PHOTO_SIZES_ATTR = '(max-width: 780px) 254px, 286px';
+
 export const INITIAL_PLACEMENT = {
   rotateDeg: -1.4,
   offsetX: 0,
@@ -51,22 +53,22 @@ export const PLATFORM_ICONS = {
   </svg>`,
 };
 
+const EXTERNAL_TAB_ICON =
+  '<svg viewBox="0 0 16 16" aria-hidden="true"><use href="#i-ext"/></svg>';
+
+const SVG_SPRITE = `<svg class="svg-sprite" aria-hidden="true" focusable="false"><defs>
+  <symbol id="i-ext" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 8.5v3.75A1.25 1.25 0 0 1 10.25 13.5h-6.5A1.25 1.25 0 0 1 2.5 12.25v-6.5A1.25 1.25 0 0 1 3.75 4.5H7.5"/><path d="M10 2.5h3.5V6"/><path d="M7.25 8.75 13.5 2.5"/></g></symbol>
+  <symbol id="i-arr" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14 14 6M8 6h6v6"/></g></symbol>
+  <symbol id="i-cpy" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="9.5" height="9.5" rx="2"/><path d="M4.5 13H4a1.5 1.5 0 0 1-1.5-1.5V4A1.5 1.5 0 0 1 4 2.5h7.5A1.5 1.5 0 0 1 13 4v.5"/></g></symbol>
+  <symbol id="i-chk" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.6 3.6 7.4-8.2"/></g></symbol>
+</defs></svg>`;
+
 export const UI_ICONS = {
-  arrowUpRight: `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M6 14 14 6M8 6h6v6"/>
-  </svg>`,
-  externalTab: `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11.5 8.5v3.75A1.25 1.25 0 0 1 10.25 13.5h-6.5A1.25 1.25 0 0 1 2.5 12.25v-6.5A1.25 1.25 0 0 1 3.75 4.5H7.5"/>
-    <path d="M10 2.5h3.5V6"/>
-    <path d="M7.25 8.75 13.5 2.5"/>
-  </svg>`,
-  copy: `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="7" y="7" width="9.5" height="9.5" rx="2"/>
-    <path d="M4.5 13H4a1.5 1.5 0 0 1-1.5-1.5V4A1.5 1.5 0 0 1 4 2.5h7.5A1.5 1.5 0 0 1 13 4v.5"/>
-  </svg>`,
-  check: `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m4.5 10.5 3.6 3.6 7.4-8.2"/>
-  </svg>`,
+  arrowUpRight:
+    '<svg viewBox="0 0 20 20" aria-hidden="true"><use href="#i-arr"/></svg>',
+  externalTab: EXTERNAL_TAB_ICON,
+  copy: '<svg viewBox="0 0 20 20" aria-hidden="true"><use href="#i-cpy"/></svg>',
+  check: '<svg viewBox="0 0 20 20" aria-hidden="true"><use href="#i-chk"/></svg>',
   miniPaw: `<svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">
     <path d="M10 15.8c-2.6 0-4.2-1.5-4.2-3.2 0-1.5 1.7-3.6 4.2-3.6s4.2 2.1 4.2 3.6c0 1.7-1.6 3.2-4.2 3.2Z"/>
     <ellipse cx="5.4" cy="8.4" rx="1.35" ry="1.85" transform="rotate(-18 5.4 8.4)"/>
@@ -169,7 +171,7 @@ function buildAnchorHtml(url, labelHtml, title = '') {
     : '';
   const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
   const iconHtml = isExternal
-    ? `<span class="external-icon" aria-hidden="true">${UI_ICONS.externalTab}</span>`
+    ? `<span class="external-icon" aria-hidden="true">${EXTERNAL_TAB_ICON}</span>`
     : '';
   return `<a href="${escapeHtml(trimmed)}"${externalAttrs}${titleAttr}>${labelHtml}${iconHtml}</a>`;
 }
@@ -362,23 +364,24 @@ export function renderPolaroidCardHtml(photo, placement, isInitial = false) {
     `--drop-x: ${placement.dropX.toFixed(1)}px`,
   ].join('; ');
 
+  const sizesAttr = escapeHtml(photo.sizes || PHOTO_SIZES_ATTR);
   const avifSource = photo.sources?.avif
-    ? `<source type="image/avif" srcset="${escapeHtml(photo.sources.avif)}" sizes="${escapeHtml(photo.sizes)}">`
+    ? `<source type="image/avif" srcset="${escapeHtml(photo.sources.avif)}" sizes="${sizesAttr}">`
     : '';
   const webpSource = photo.sources?.webp
-    ? `<source type="image/webp" srcset="${escapeHtml(photo.sources.webp)}" sizes="${escapeHtml(photo.sizes)}">`
+    ? `<source type="image/webp" srcset="${escapeHtml(photo.sources.webp)}" sizes="${sizesAttr}">`
     : '';
   const srcsetAttrs = photo.srcset
-    ? ` srcset="${escapeHtml(photo.srcset)}" sizes="${escapeHtml(photo.sizes)}"`
+    ? ` srcset="${escapeHtml(photo.srcset)}" sizes="${sizesAttr}"`
     : '';
   const fetchPriorityAttr = isInitial ? ' fetchpriority="high"' : '';
 
   const creditHtml = photo.photographerUrl
-    ? `<a class="polaroid-link polaroid-credit__link" href="${escapeHtml(photo.photographerUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(photo.photographerName)}</span><span class="external-icon">${UI_ICONS.externalTab}</span></a>`
+    ? `<a class="polaroid-link polaroid-credit__link" href="${escapeHtml(photo.photographerUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(photo.photographerName)}</span><span class="external-icon">${EXTERNAL_TAB_ICON}</span></a>`
     : `<span class="polaroid-credit__name">${escapeHtml(photo.photographerName)}</span>`;
 
   const postLinkHtml = photo.sourceUrl
-    ? `<a class="polaroid-link polaroid-post-link" href="${escapeHtml(photo.sourceUrl)}" target="_blank" rel="noopener noreferrer"><span>View post</span><span class="external-icon">${UI_ICONS.externalTab}</span></a>`
+    ? `<a class="polaroid-link polaroid-post-link" href="${escapeHtml(photo.sourceUrl)}" target="_blank" rel="noopener noreferrer"><span>View post</span><span class="external-icon">${EXTERNAL_TAB_ICON}</span></a>`
     : '';
 
   return `<figure class="${cardClass}" style="${styleAttr}"><button class="polaroid-photo-btn" type="button" aria-label="${escapeHtml(`${photo.alt} — click for another photo`)}"><span class="polaroid-viewport"><picture class="polaroid-picture">${avifSource}${webpSource}<img class="polaroid-img" src="${escapeHtml(photo.src)}"${srcsetAttrs} width="${photo.width}" height="${photo.height}" alt="${escapeHtml(photo.alt)}" decoding="async" loading="eager"${fetchPriorityAttr}></picture><span class="polaroid-sheen" aria-hidden="true"></span></span></button><figcaption class="polaroid-caption"><span class="polaroid-credit">Photo credit: ${creditHtml}</span>${postLinkHtml}</figcaption></figure>`;
@@ -412,5 +415,5 @@ export function renderSiteHtml(content, initialPhoto, initialPlacement) {
     })
     .join('');
 
-  return `<div class="photobooth-stage"><div class="ambient-backdrop" aria-hidden="true"><span class="ambient-orb ambient-orb--warm"></span><span class="ambient-orb ambient-orb--maroon"></span><span class="film-grain"></span></div><main class="booth-card" aria-label="${escapeHtml(`${content.profile.name} profile card`)}"><div class="booth-grid"><section class="photo-column" aria-label="Photos"><div class="polaroid-stage-wrap"><div class="polaroid-stack">${polaroidHtml}</div><div class="paw-guide" aria-hidden="true"><span class="paw-guide__ripple"></span><span class="paw-guide__paw">${UI_ICONS.lynxPaw}</span></div><p class="tap-hint" aria-live="polite"><span class="tap-hint__icon">${UI_ICONS.miniPaw}</span><span class="tap-hint__text">Tap for more!</span></p></div><div class="photo-controls"><button class="slideshow-toggle" type="button" aria-pressed="false" aria-label="Pause photo slideshow"><svg class="slideshow-toggle__ring" aria-hidden="true" viewBox="0 0 130 24"><path class="slideshow-toggle__track" d="M 65 0.5 H 118 A 11.5 11.5 0 0 1 118 23.5 H 12 A 11.5 11.5 0 0 1 12 0.5 Z" pathLength="100"/><path class="slideshow-toggle__progress" d="M 65 0.5 H 118 A 11.5 11.5 0 0 1 118 23.5 H 12 A 11.5 11.5 0 0 1 12 0.5 Z" pathLength="100"/></svg><span class="slideshow-toggle__icon slideshow-toggle__icon--pause">${UI_ICONS.pause}</span><span class="slideshow-toggle__icon slideshow-toggle__icon--play">${UI_ICONS.play}</span><span class="slideshow-toggle__label">pause slideshow</span></button></div></section><section class="info-column"><header class="profile-header"><div class="profile-title"><h1 class="profile-name">${escapeHtml(content.profile.name)}</h1>${pronounsHtml}</div><div class="profile-bio">${bioHtml}</div></header><nav class="links-nav" aria-label="Social links"><ul class="links-list">${linksHtml}</ul></nav></section></div></main><footer class="site-footer">${githubHtml}<button class="theme-toggle" type="button" aria-label="Switch to dark mode"><span class="theme-toggle__icon theme-toggle__icon--moon">${UI_ICONS.moon}</span><span class="theme-toggle__icon theme-toggle__icon--sun">${UI_ICONS.sun}</span><span class="theme-toggle__label">dark mode</span></button></footer></div>`;
+  return `<div class="photobooth-stage">${SVG_SPRITE}<div class="ambient-backdrop" aria-hidden="true"><span class="ambient-orb ambient-orb--warm"></span><span class="ambient-orb ambient-orb--maroon"></span><span class="film-grain"></span></div><main class="booth-card" aria-label="${escapeHtml(`${content.profile.name} profile card`)}"><div class="booth-grid"><section class="photo-column" aria-label="Photos"><div class="polaroid-stage-wrap"><div class="polaroid-stack">${polaroidHtml}</div><div class="paw-guide" aria-hidden="true"><span class="paw-guide__ripple"></span><span class="paw-guide__paw">${UI_ICONS.lynxPaw}</span></div><p class="tap-hint" aria-live="polite"><span class="tap-hint__icon">${UI_ICONS.miniPaw}</span><span class="tap-hint__text">Tap for more!</span></p></div><div class="photo-controls"><button class="slideshow-toggle" type="button" aria-pressed="false" aria-label="Pause photo slideshow"><svg class="slideshow-toggle__ring" aria-hidden="true" viewBox="0 0 130 24"><path class="slideshow-toggle__track" d="M 65 0.5 H 118 A 11.5 11.5 0 0 1 118 23.5 H 12 A 11.5 11.5 0 0 1 12 0.5 Z" pathLength="100"/><path class="slideshow-toggle__progress" d="M 65 0.5 H 118 A 11.5 11.5 0 0 1 118 23.5 H 12 A 11.5 11.5 0 0 1 12 0.5 Z" pathLength="100"/></svg><span class="slideshow-toggle__icon slideshow-toggle__icon--pause">${UI_ICONS.pause}</span><span class="slideshow-toggle__icon slideshow-toggle__icon--play">${UI_ICONS.play}</span><span class="slideshow-toggle__label">pause slideshow</span></button></div></section><section class="info-column"><header class="profile-header"><div class="profile-title"><h1 class="profile-name">${escapeHtml(content.profile.name)}</h1>${pronounsHtml}</div><div class="profile-bio">${bioHtml}</div></header><nav class="links-nav" aria-label="Social links"><ul class="links-list">${linksHtml}</ul></nav></section></div></main><footer class="site-footer">${githubHtml}<button class="theme-toggle" type="button" aria-label="Switch to dark mode"><span class="theme-toggle__icon theme-toggle__icon--moon">${UI_ICONS.moon}</span><span class="theme-toggle__icon theme-toggle__icon--sun">${UI_ICONS.sun}</span><span class="theme-toggle__label">dark mode</span></button></footer></div>`;
 }
