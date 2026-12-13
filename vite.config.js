@@ -394,6 +394,24 @@ function siteContentPlugin() {
             },
           );
 
+          outputHtml = outputHtml.replace(
+            /<script\b([^>]*\bsrc="([^"]+)"[^>]*)>/g,
+            (tag, attrs, src) => {
+              if (/\bintegrity=/i.test(attrs)) return tag;
+              const key = toBundleKey(src);
+              const entry = ctx.bundle[key];
+              if (!entry || entry.type !== 'chunk') return tag;
+              const sri = createHash('sha384')
+                .update(entry.code, 'utf8')
+                .digest('base64');
+              const hasCrossorigin = /\bcrossorigin\b/i.test(attrs);
+              const extra = hasCrossorigin
+                ? ` integrity="sha384-${sri}"`
+                : ` crossorigin integrity="sha384-${sri}"`;
+              return `<script${attrs}${extra}>`;
+            },
+          );
+
           const gochiKey = Object.keys(ctx.bundle).find(
             (k) => k.startsWith('assets/gochi-hand-') && k.endsWith('.woff2'),
           );
