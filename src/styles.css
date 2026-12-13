@@ -25,8 +25,8 @@
   --shadow-maroon: rgba(61, 12, 23, 0.14);
 
   --font-display: 'Gochi Hand', cursive;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
