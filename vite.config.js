@@ -308,6 +308,8 @@ function siteContentPlugin() {
           );
 
         if (isBuild && ctx?.bundle) {
+          outputHtml = outputHtml.replace(/[ \t]*<!--[\s\S]*?-->[ \t]*\r?\n?/g, '');
+
           const toBundleKey = (assetUrl) =>
             assetUrl.startsWith(basePath)
               ? assetUrl.slice(basePath.length)
@@ -329,27 +331,6 @@ function siteContentPlugin() {
               return `<style>${css}</style>`;
             },
           );
-
-          const inlineScripts = [];
-          outputHtml = outputHtml.replace(
-            /<script\b[^>]*type="module"[^>]*src="([^"]+)"[^>]*><\/script>\s*/g,
-            (tag, src) => {
-              const key = toBundleKey(src);
-              const entry = ctx.bundle[key];
-              if (!entry || entry.type !== 'chunk') return tag;
-              const safeJs = entry.code.replace(/<\/script/gi, '<\\/script');
-              inlineScripts.push(`<script type="module">${safeJs}</script>`);
-              delete ctx.bundle[key];
-              return '';
-            },
-          );
-
-          if (inlineScripts.length > 0) {
-            outputHtml = outputHtml.replace(
-              /<\/body>/,
-              () => `${inlineScripts.join('\n')}\n  </body>`,
-            );
-          }
         }
 
         return {

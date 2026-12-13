@@ -6,6 +6,13 @@
     <title>randers</title>
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#F4E6C3" />
+    <!--
+      Kept inline so saved/system light-or-dark theme and theme-color apply synchronously
+      before first paint (no theme flash and no extra render-blocking request).
+      Authorized via SHA-256 in nginx-config.conf's CSP instead of 'unsafe-inline' —
+      if you edit anything inside this script (even whitespace), recompute
+      that sha256 hash in nginx-config.conf and on the server.
+    -->
     <script>
       (() => {
         let saved = null;
