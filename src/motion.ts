@@ -17,6 +17,7 @@ export class PhotoRotator {
   private readonly pool: ResolvedPhoto[];
   private remaining: number[] = [];
   private lastIndex: number | null = null;
+  private nextIndex: number | null = null;
   private inInitialCycle = false;
 
   constructor(pool: ResolvedPhoto[]) {
@@ -27,31 +28,15 @@ export class PhotoRotator {
     return this.pool.length;
   }
 
-  /**
-   * Deterministically selects the first configured photo for initial page load
-   * and queues the remaining photos in TOML order for the first playthrough.
-   */
-  initial(): ResolvedPhoto {
-    if (this.pool.length === 0) {
-      throw new Error('Photo pool must contain at least one photo.');
-    }
-
-    this.lastIndex = 0;
-    this.remaining = this.pool.map((_, i) => i).slice(1);
-    this.inInitialCycle = this.remaining.length > 0;
-    return this.pool[0];
-  }
-
-  next(): ResolvedPhoto {
-    if (this.pool.length === 0) {
-      throw new Error('Photo pool must contain at least one photo.');
+  private pickNextIndex(): number | null {
+    if (this.pool.length <= 1) {
+      return null;
     }
 
     if (this.inInitialCycle && this.remaining.length > 0) {
       const pickedIndex = this.remaining.shift()!;
       this.inInitialCycle = this.remaining.length > 0;
-      this.lastIndex = pickedIndex;
-      return this.pool[pickedIndex];
+      return pickedIndex;
     }
 
     if (this.remaining.length === 0) {
@@ -72,8 +57,45 @@ export class PhotoRotator {
     const pickedIndex =
       candidates[Math.floor(Math.random() * candidates.length)];
     this.remaining = this.remaining.filter((idx) => idx !== pickedIndex);
-    this.lastIndex = pickedIndex;
+    return pickedIndex;
+  }
 
+  /**
+   * Deterministically selects the first configured photo for initial page load
+   * and queues the remaining photos in TOML order for the first playthrough.
+   */
+  initial(): ResolvedPhoto {
+    if (this.pool.length === 0) {
+      throw new Error('Photo pool must contain at least one photo.');
+    }
+
+    this.lastIndex = 0;
+    this.remaining = this.pool.map((_, i) => i).slice(1);
+    this.inInitialCycle = this.remaining.length > 0;
+    this.nextIndex = this.pickNextIndex();
+    return this.pool[0];
+  }
+
+  /**
+   * Returns the upcoming photo that the next `next()` call will produce, if any.
+   */
+  peekNext(): ResolvedPhoto | null {
+    return this.nextIndex !== null ? this.pool[this.nextIndex] : null;
+  }
+
+  next(): ResolvedPhoto {
+    if (this.pool.length === 0) {
+      throw new Error('Photo pool must contain at least one photo.');
+    }
+
+    if (this.pool.length === 1) {
+      this.lastIndex = 0;
+      return this.pool[0];
+    }
+
+    const pickedIndex = this.nextIndex ?? this.pickNextIndex()!;
+    this.lastIndex = pickedIndex;
+    this.nextIndex = this.pickNextIndex();
     return this.pool[pickedIndex];
   }
 }
@@ -134,6 +156,65 @@ export function attachMotion(
 
   if (stack) {
     let lastAngle = initialAngle;
+    let preloadHost: HTMLElement | null = null;
+    let lastPreloadedSrc: string | null = null;
+
+    const preloadNext = () => {
+      const upcoming = rotator.peekNext();
+      if (!upcoming || upcoming.src === lastPreloadedSrc) return;
+      lastPreloadedSrc = upcoming.src;
+
+      if (!preloadHost) {
+        preloadHost = document.createElement('div');
+        preloadHost.className = 'polaroid-preload';
+        preloadHost.setAttribute('aria-hidden', 'true');
+        root.appendChild(preloadHost);
+      }
+
+      const picture = document.createElement('picture');
+      if (upcoming.sources?.avif) {
+        const avif = document.createElement('source');
+        avif.type = 'image/avif';
+        avif.srcset = upcoming.sources.avif;
+        if (upcoming.sizes) avif.sizes = upcoming.sizes;
+        picture.appendChild(avif);
+      }
+      if (upcoming.sources?.webp) {
+        const webp = document.createElement('source');
+        webp.type = 'image/webp';
+        webp.srcset = upcoming.sources.webp;
+        if (upcoming.sizes) webp.sizes = upcoming.sizes;
+        picture.appendChild(webp);
+      }
+
+      const img = document.createElement('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.loading = 'eager';
+      if ('fetchPriority' in img) {
+        img.fetchPriority = 'low';
+      }
+      picture.appendChild(img);
+
+      // Attach the full <picture> tree before setting src/srcset so WebKit/Safari
+      // selects only the matching responsive source instead of double-fetching.
+      preloadHost.replaceChildren(picture);
+      if (upcoming.sizes) img.sizes = upcoming.sizes;
+      if (upcoming.srcset) img.srcset = upcoming.srcset;
+      img.src = upcoming.src;
+      img.decode?.().catch(() => {});
+    };
+
+    const initialImg = stack.querySelector<HTMLImageElement>(
+      '.polaroid-card.is-top .polaroid-img',
+    );
+    if (!initialImg || initialImg.complete) {
+      preloadNext();
+    } else {
+      initialImg.addEventListener('load', preloadNext, { once: true });
+      initialImg.addEventListener('error', preloadNext, { once: true });
+    }
+
     let hasInteracted = false;
     let hintDelayTimer: number | undefined;
     let impactTimer: number | undefined;
@@ -343,6 +424,7 @@ export function attachMotion(
         stack.firstElementChild?.remove();
       }
 
+      preloadNext();
       resetSlideshowCycle();
     };
 
